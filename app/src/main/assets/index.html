@@ -175,7 +175,7 @@ function sim(a, b) {
 // N: normalised expected words; heard: normalised heard words; start: first word the reader is expected to say.
 // Returns index of the last word recognised, or -1.
 function align(N, heard, start) {
-  var pos = start, last = -1, i = 0, L = N.length;
+  var pos = start, last = -1, i = 0, L = N.length, cnt = 0;
   while (i < heard.length) {
     var h = heard[i], isLast = (i === heard.length - 1), bj = -1, bs = 0, j, d, s;
     for (j = pos; j <= Math.min(L - 1, pos + 5); j++) {
@@ -186,7 +186,7 @@ function align(N, heard, start) {
     if (bj < 0 && isLast && h.length >= 2) {            // word still being spoken: match on its beginning
       for (j = pos; j <= Math.min(L - 1, pos + 1); j++) { if (N[j].indexOf(h) === 0) { bj = j; break; } }
     }
-    if (bj >= 0) { last = bj; pos = bj + 1; i++; continue; }
+    if (bj >= 0) { last = bj; pos = bj + 1; i++; cnt++; continue; }
     if (i + 1 < heard.length && (heard[i].length >= 3 || heard[i + 1].length >= 3)) {   // lost: look for two words in a row nearby (forward or back)
       var lo = Math.max(0, pos - 40), hi = Math.min(L - 2, pos + 80), found = -1, fsc = 0;
       for (j = lo; j <= hi; j++) {
@@ -194,11 +194,41 @@ function align(N, heard, start) {
         var s2 = sim(heard[i + 1], N[j + 1]); if (s2 < 0.7) continue;
         var q = s1 + s2 - Math.abs(j - pos) * 0.002; if (q > fsc) { fsc = q; found = j; }
       }
-      if (found >= 0) { last = found + 1; pos = found + 2; i += 2; continue; }
+      if (found >= 0) { last = found + 1; pos = found + 2; i += 2; cnt += 2; continue; }
     }
     i++;
   }
+  align.n = cnt;
   return last;
+}
+// Index of every 3 consecutive words of the whole Quran, used to find a verse read from anywhere.
+function buildIdx(N) {
+  var m = new Map();
+  for (var i = 0; i + 2 < N.length; i++) {
+    if (!N[i] || !N[i + 1] || !N[i + 2]) continue;
+    var k = N[i] + ' ' + N[i + 1] + ' ' + N[i + 2], a = m.get(k);
+    if (a) a.push(i); else m.set(k, [i]);
+  }
+  return m;
+}
+function globalFind(N, idxMap, heard, near) {
+  if (heard.length < 3) return null;
+  var votes = new Map(), i, j, a;
+  for (i = 0; i + 2 < heard.length; i++) {
+    a = idxMap.get(heard[i] + ' ' + heard[i + 1] + ' ' + heard[i + 2]);
+    if (!a || a.length > 600) continue;
+    for (j = 0; j < a.length; j++) { var s0 = a[j] - i; if (s0 >= 0) votes.set(s0, (votes.get(s0) || 0) + 1); }
+  }
+  if (!votes.size) return null;
+  var cands = Array.from(votes.entries()).sort(function (x, y) { return y[1] - x[1] || Math.abs(x[0] - near) - Math.abs(y[0] - near); }).slice(0, 40);
+  var best = null;
+  for (i = 0; i < cands.length; i++) {
+    var st = cands[i][0], last = align(N, heard, st), n = align.n;
+    if (last < 0 || n < 3) continue;
+    var score = n * 100 - Math.min(99, Math.abs(st - near) / 800);
+    if (!best || score > best.score) best = { s: st, last: last, n: n, score: score };
+  }
+  return best;
 }
 /*ALIGN_END*/
 
@@ -267,7 +297,7 @@ function loadQuran() {
 var $ = function (id) { return document.getElementById(id); };
 var flow = $('flow'), scroller = $('scroller'), drop = $('drop'), micBtn = $('mic');
 var idx = 0, next = 0, page = 0, pS = 0, pE = 0, els = [], busy = false;
-var BASE = 34, DUR = 'transform .2s cubic-bezier(.25,1.25,.4,1), width .25s ease, height .25s ease, opacity .4s ease';
+var BASE = 34, DUR = 'transform .16s cubic-bezier(.25,1.2,.4,1), width .25s ease, height .25s ease, opacity .4s ease';
 var ctx = document.createElement('canvas').getContext('2d');
 
 function surahName(s) {
@@ -357,12 +387,44 @@ function toast(msg, ms) {
 }
 function setMicUI() { micBtn.classList.toggle('on', listening); micBtn.setAttribute('aria-pressed', listening); micBtn.setAttribute('aria-label', listening ? 'إيقاف القراءة' : 'بدء القراءة'); $('dbg').hidden = !(listening && cfg.dbg); }
 
+var IDXM = null;
+var conf = -1, lastConfIdx = -1, lastConfAt = 0, pace = 450, tmr = null, LEAD = 2;
+function resetPace(i) { conf = i - 1; lastConfIdx = -1; lastConfAt = 0; clearTimeout(tmr); tmr = null; }
+
+// The recogniser delivers words in bursts and a little behind the voice. We show the drop on the last confirmed word,
+// then keep it moving word by word at the reader's own pace (at most LEAD words ahead), and correct it on every result.
+function setConfirmed(last) {
+  var now = performance.now();
+  if (lastConfIdx >= 0 && last > lastConfIdx && now - lastConfAt < 3000) {
+    var p = (now - lastConfAt) / (last - lastConfIdx);
+    pace = Math.max(140, Math.min(900, 0.6 * pace + 0.4 * p));
+  }
+  lastConfIdx = last; lastConfAt = now; conf = last; next = last + 1;
+  if (last < idx - LEAD || last - idx > 6) { clearTimeout(tmr); tmr = null; moveTo(last); }
+  kick();
+}
+function kick() { if (!tmr) tmr = setTimeout(step, 0); }
+function step() {
+  tmr = null;
+  if (!listening) return;
+  var speaking = performance.now() - lastConfAt < 1500;
+  if (idx < conf) { moveTo(idx + 1); tmr = setTimeout(step, Math.min(90, pace * 0.5)); return; }
+  if (speaking && idx < conf + LEAD && idx + 1 < W.length && lastConfIdx >= 0) { moveTo(idx + 1); tmr = setTimeout(step, pace); return; }
+  if (idx > conf && !speaking) { moveTo(Math.max(conf, 0)); return; }
+  if (speaking) tmr = setTimeout(step, 120);
+}
+
 function onHeard(raw) {
   var words = raw.trim().split(/\s+/).filter(Boolean);
   var heard = words.map(norm).filter(Boolean);
   var now = performance.now(), gap = lastEv ? Math.round(now - lastEv) : 0; lastEv = now;
-  var last = align(N, heard, sessionBase);
-  if (last >= 0) { next = last + 1; if (last !== idx) moveTo(last); }
+  var last = align(N, heard, sessionBase), n = align.n;
+  if (!(n >= 3 && n >= heard.length * 0.6) && heard.length >= 3) {      // not where we thought: search the whole Quran
+    if (!IDXM) IDXM = buildIdx(N);
+    var g = globalFind(N, IDXM, heard, idx);
+    if (g && g.n > n) { sessionBase = g.s; last = g.last; n = g.n; }
+  }
+  if (last >= 0) setConfirmed(last);
   if (cfg.dbg) $('dbg').textContent = words.slice(-6).join(' ') + (gap ? '   ·   ' + gap + ' ms' : '');
 }
 function onSpeechErr(code) {
@@ -394,21 +456,21 @@ function startRec() {
 }
 function startListen() {
   if (!NATIVE && !SR) { toast('هاد المتصفح ما كيدعمش التعرف على الصوت. افتح الرابط فـ Chrome على أندرويد.', 6000); return; }
-  listening = true; sessionBase = next; lastEv = 0; setMicUI(); if (cfg.dbg) $('dbg').textContent = 'كنسمع…';
+  listening = true; sessionBase = next; lastEv = 0; resetPace(next); setMicUI(); if (cfg.dbg) $('dbg').textContent = 'كنسمع…';
   if (NATIVE) window.Android.startSpeech(cfg.lang); else startRec();
 }
 function stopListen() {
-  listening = false; setMicUI();
+  listening = false; clearTimeout(tmr); tmr = null; setMicUI();
   if (NATIVE) { window.Android.stopSpeech(); return; }
   if (rec) { rec.onend = null; try { rec.stop(); } catch (e) {} }
 }
 function resync() { next = idx; sessionBase = next; if (!listening) return; if (NATIVE) { window.Android.restartSpeech(); return; } if (rec) { try { rec.abort(); } catch (e) {} } }
 
 /* ---------- navigation ---------- */
-function setPosition(i, instant) { next = i; moveTo(i, instant); resync(); }
+function setPosition(i, instant) { next = i; resetPace(i); moveTo(i, instant); resync(); }
 function goPage(p) {
   if (pageStart[p] === undefined) { toast('هاد الصفحة ما كايناش فالنسخة اللي محملة.'); return; }
-  var i = pageStart[p]; idx = i; next = i; renderPage(p); scroller.scrollTop = 0; place(i, true); header(); persist(); resync();
+  var i = pageStart[p]; idx = i; next = i; resetPace(i); renderPage(p); scroller.scrollTop = 0; place(i, true); header(); persist(); resync();
 }
 function stepPage(d) {
   var k = pages.indexOf(page) + d; if (k < 0 || k >= pages.length) return; goPage(pages[k]);
