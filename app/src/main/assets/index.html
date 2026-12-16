@@ -133,7 +133,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <input id="numPage" type="number" min="1" max="604" inputmode="numeric" style="width:90px"><button class="btn" id="btnGo">اذهب</button></div>
       <div class="row"><label for="selLang">لهجة التعرف على الصوت</label>
         <select id="selLang"><option value="ar-SA">العربية (السعودية)</option><option value="ar-MA">العربية (المغرب)</option><option value="ar-EG">العربية (مصر)</option></select></div>
-      <div class="row"><label for="rngLead">تقدّم الدمعة (عوّض التأخير)</label><input id="rngLead" type="range" min="0" max="8" step="1"></div>
+      <div class="row"><label for="rngLead">تقدّم الدمعة (0 = تقف فالكلمة بالضبط)</label><input id="rngLead" type="range" min="0" max="8" step="1"></div>
       <div class="row"><label for="chkCont">استماع متواصل</label><input id="chkCont" type="checkbox"></div>
       <div class="row"><label for="chkDbg">إظهار ما يسمعه التطبيق</label><input id="chkDbg" type="checkbox"></div>
       <div class="row"><button class="btn" id="btnReopen">إعادة حركة الفتح</button><button class="btn pri" id="btnClose">إغلاق</button></div>
@@ -237,8 +237,9 @@ function globalFind(N, idxMap, heard, near) {
 /* ---------- storage / settings ---------- */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true, lead: 4 };
+var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true, lead: 0, leadv: 2 };
 try { var sv = JSON.parse(lsGet('qd_cfg') || '{}'); for (var k in sv) cfg[k] = sv[k]; } catch (e) {}
+if (cfg.leadv !== 2) { cfg.lead = 0; cfg.leadv = 2; }
 function saveCfg() { lsSet('qd_cfg', JSON.stringify(cfg)); }
 
 /* ---------- Quran data ---------- */
