@@ -13,14 +13,14 @@
 :root{
   --bg1:#F1F2FC; --bg2:#E1E6FB; --ink:#16183F; --read:#4252DB; --cur:#070926; --mark:#5F69BE;
   --glass:rgba(255,255,255,.7); --gb:rgba(255,255,255,.9); --ui:#383C6B; --sheet:#FFFFFF; --line:#D5D8EE;
-  --dw1:rgba(160,192,255,.62); --dw2:rgba(96,126,242,.42); --dedge:rgba(60,88,225,.45); --dshadow:rgba(45,65,200,.30);
+  --dshade:rgba(40,70,190,.34); --dshadow:rgba(30,45,140,.42); --dshadow2:rgba(30,45,140,.28);
   --head:rgba(66,82,219,.07); --headb:rgba(66,82,219,.3); --accent:#4252DB; --onaccent:#FFFFFF;
   color-scheme: light;
 }
 :root[data-theme="dark"]{
   --bg1:#12142B; --bg2:#090A18; --ink:#D6D9F6; --read:#93A0FF; --cur:#FFFFFF; --mark:#8790DC;
   --glass:rgba(48,53,104,.6); --gb:rgba(255,255,255,.16); --ui:#C9CDF0; --sheet:#1A1D3B; --line:#33376A;
-  --dw1:rgba(150,175,255,.50); --dw2:rgba(90,110,235,.34); --dedge:rgba(170,190,255,.55); --dshadow:rgba(0,0,0,.6);
+  --dshade:rgba(0,0,12,.55); --dshadow:rgba(0,0,0,.7); --dshadow2:rgba(0,0,0,.5);
   --head:rgba(147,160,255,.10); --headb:rgba(147,160,255,.34); --accent:#93A0FF; --onaccent:#0B0D26;
   color-scheme: dark;
 }
@@ -37,19 +37,20 @@ body{font-family:'Readex Pro',system-ui,sans-serif;color:var(--ui)}
   text-align:center;direction:rtl;font-family:'AmiriQuranLocal','Amiri Quran','Noto Naskh Arabic',serif;font-size:var(--fs);line-height:2.15;color:var(--ink)}
 .w{display:inline-block;margin:0 calc(var(--fs)*.09);padding:0;border:0;background:none;font:inherit;cursor:pointer;position:relative;z-index:1;
   transition:color .35s ease,transform .25s ease}
-.w.next{color:var(--ink)} .w.read{color:var(--read)} .w.cur{color:var(--cur);transform:scale(1.05)}
+.w.next{color:var(--ink)} .w.read{color:var(--read)} .w.cur{color:var(--cur);transform:scale(1.1)}
 .mark{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:calc(var(--fs)*.98);height:calc(var(--fs)*.98);
   margin:0 calc(var(--fs)*.14);border-radius:50%;border:2px double var(--mark);color:var(--mark);font-family:'Readex Pro',sans-serif;
   font-size:calc(var(--fs)*.36);line-height:1;position:relative;z-index:1}
 .head{display:block;margin:22px 4px 8px;padding:4px 0;border:1px solid var(--headb);background:var(--head);border-radius:16px;color:var(--read);font-size:calc(var(--fs)*.62);line-height:1.9}
 .bism{display:block;margin:2px 0 6px;font-size:calc(var(--fs)*.82)}
-#drop{position:absolute;left:0;top:0;z-index:0;pointer-events:none;width:80px;height:56px;opacity:0;
-  border-radius:52% 48% 50% 50% / 56% 56% 44% 44%;
-  background:radial-gradient(120% 130% at 32% 22%,var(--dw1),var(--dw2) 70%);border:1.5px solid var(--dedge);
-  box-shadow:0 9px 14px -2px var(--dshadow),inset -4px -8px 14px rgba(30,50,200,.28),inset 4px 5px 9px rgba(255,255,255,.6);
-  will-change:transform,width,height}
-#drop::after{content:"";position:absolute;top:11%;left:16%;width:26%;height:20%;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));transform:rotate(-24deg)}
+#drop{position:absolute;left:0;top:0;z-index:2;pointer-events:none;width:80px;height:56px;opacity:0;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,0) 52%,rgba(255,255,255,.2) 100%),linear-gradient(158deg,rgba(255,255,255,.24),rgba(255,255,255,.03) 48%,rgba(255,255,255,.10));
+  box-shadow:inset 0 0 0 1.2px rgba(255,255,255,.7),inset 5px 7px 12px -2px rgba(255,255,255,.8),inset -6px -9px 14px -3px var(--dshade),0 11px 15px -8px var(--dshadow),0 2px 3px var(--dshadow2);
+  -webkit-backdrop-filter:brightness(1.12) saturate(1.3);backdrop-filter:brightness(1.12) saturate(1.3);will-change:transform,width,height}
+#drop::before{content:"";position:absolute;top:7%;left:12%;width:46%;height:30%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));transform:rotate(-14deg)}
+#drop::after{content:"";position:absolute;bottom:9%;right:13%;width:32%;height:15%;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.6),rgba(255,255,255,0))}
 #bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;right:12px;height:60px;border-radius:22px;display:flex;align-items:center;gap:12px;
   padding:0 16px 0 8px;background:var(--glass);border:1px solid var(--gb);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 #bar .ttl{display:flex;flex-direction:column;flex:1;min-width:0;text-align:right}
@@ -132,6 +133,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <input id="numPage" type="number" min="1" max="604" inputmode="numeric" style="width:90px"><button class="btn" id="btnGo">اذهب</button></div>
       <div class="row"><label for="selLang">لهجة التعرف على الصوت</label>
         <select id="selLang"><option value="ar-SA">العربية (السعودية)</option><option value="ar-MA">العربية (المغرب)</option><option value="ar-EG">العربية (مصر)</option></select></div>
+      <div class="row"><label for="rngLead">تقدّم الدمعة (عوّض التأخير)</label><input id="rngLead" type="range" min="0" max="8" step="1"></div>
       <div class="row"><label for="chkCont">استماع متواصل</label><input id="chkCont" type="checkbox"></div>
       <div class="row"><label for="chkDbg">إظهار ما يسمعه التطبيق</label><input id="chkDbg" type="checkbox"></div>
       <div class="row"><button class="btn" id="btnReopen">إعادة حركة الفتح</button><button class="btn pri" id="btnClose">إغلاق</button></div>
@@ -235,7 +237,7 @@ function globalFind(N, idxMap, heard, near) {
 /* ---------- storage / settings ---------- */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true };
+var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true, lead: 4 };
 try { var sv = JSON.parse(lsGet('qd_cfg') || '{}'); for (var k in sv) cfg[k] = sv[k]; } catch (e) {}
 function saveCfg() { lsSet('qd_cfg', JSON.stringify(cfg)); }
 
@@ -388,19 +390,20 @@ function toast(msg, ms) {
 function setMicUI() { micBtn.classList.toggle('on', listening); micBtn.setAttribute('aria-pressed', listening); micBtn.setAttribute('aria-label', listening ? 'إيقاف القراءة' : 'بدء القراءة'); $('dbg').hidden = !(listening && cfg.dbg); }
 
 var IDXM = null;
-var conf = -1, lastConfIdx = -1, lastConfAt = 0, pace = 450, tmr = null, LEAD = 2;
-function resetPace(i) { conf = i - 1; lastConfIdx = -1; lastConfAt = 0; clearTimeout(tmr); tmr = null; }
+var conf = -1, lastConfIdx = -1, lastConfAt = 0, pace = 450, tmr = null, hist = [];
+function resetPace(i) { conf = i - 1; lastConfIdx = -1; lastConfAt = 0; hist = []; clearTimeout(tmr); tmr = null; }
 
 // The recogniser delivers words in bursts and a little behind the voice. We show the drop on the last confirmed word,
 // then keep it moving word by word at the reader's own pace (at most LEAD words ahead), and correct it on every result.
 function setConfirmed(last) {
   var now = performance.now();
-  if (lastConfIdx >= 0 && last > lastConfIdx && now - lastConfAt < 3000) {
-    var p = (now - lastConfAt) / (last - lastConfIdx);
-    pace = Math.max(140, Math.min(900, 0.6 * pace + 0.4 * p));
+  if (lastConfIdx < 0 || last > lastConfIdx) {
+    hist.push([now, last]); if (hist.length > 6) hist.shift();
+    var h0 = hist[0], h1 = hist[hist.length - 1];
+    if (h1[1] - h0[1] >= 2 && h1[0] - h0[0] < 8000) pace = Math.max(150, Math.min(900, (h1[0] - h0[0]) / (h1[1] - h0[1])));
   }
   lastConfIdx = last; lastConfAt = now; conf = last; next = last + 1;
-  if (last < idx - LEAD || last - idx > 6) { clearTimeout(tmr); tmr = null; moveTo(last); }
+  if (last < idx - cfg.lead - 1 || last - idx > 6) { clearTimeout(tmr); tmr = null; moveTo(last); }
   kick();
 }
 function kick() { if (!tmr) tmr = setTimeout(step, 0); }
@@ -409,7 +412,7 @@ function step() {
   if (!listening) return;
   var speaking = performance.now() - lastConfAt < 1500;
   if (idx < conf) { moveTo(idx + 1); tmr = setTimeout(step, Math.min(90, pace * 0.5)); return; }
-  if (speaking && idx < conf + LEAD && idx + 1 < W.length && lastConfIdx >= 0) { moveTo(idx + 1); tmr = setTimeout(step, pace); return; }
+  if (speaking && idx < conf + cfg.lead && idx + 1 < W.length && lastConfIdx >= 0) { moveTo(idx + 1); tmr = setTimeout(step, pace); return; }
   if (idx > conf && !speaking) { moveTo(Math.max(conf, 0)); return; }
   if (speaking) tmr = setTimeout(step, 120);
 }
@@ -520,7 +523,7 @@ $('btnNext').addEventListener('click', function () { if (!busy) stepPage(1); });
 
 function syncSheet() {
   $('selTheme').value = cfg.theme; $('rngSize').value = cfg.scale; $('selLang').value = cfg.lang;
-  $('chkCont').checked = !!cfg.cont; $('chkDbg').checked = !!cfg.dbg; $('numPage').value = page;
+  $('rngLead').value = cfg.lead; $('chkCont').checked = !!cfg.cont; $('chkDbg').checked = !!cfg.dbg; $('numPage').value = page;
 }
 $('btnSet').addEventListener('click', function () { syncSheet(); $('sheetBg').hidden = false; });
 $('btnClose').addEventListener('click', function () { $('sheetBg').hidden = true; });
@@ -538,6 +541,7 @@ function setScale(s, live) {
   requestAnimationFrame(function () { if (W.length) place(idx, true); });
   clearTimeout(scaleT); scaleT = setTimeout(saveCfg, 400);
 }
+$('rngLead').addEventListener('input', function () { cfg.lead = parseInt(this.value, 10); saveCfg(); });
 $('rngSize').addEventListener('input', function () { setScale(parseFloat(this.value)); });
 var pd = 0, ps = 1;
 function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
