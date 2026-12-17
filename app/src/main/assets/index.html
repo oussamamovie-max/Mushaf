@@ -44,13 +44,13 @@ body{font-family:'Readex Pro',system-ui,sans-serif;color:var(--ui)}
 .head{display:block;margin:22px 4px 8px;padding:4px 0;border:1px solid var(--headb);background:var(--head);border-radius:16px;color:var(--read);font-size:calc(var(--fs)*.62);line-height:1.9}
 .bism{display:block;margin:2px 0 6px;font-size:calc(var(--fs)*.82)}
 #drop{position:absolute;left:0;top:0;z-index:2;pointer-events:none;width:80px;height:56px;opacity:0;border-radius:50%;
-  background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,0) 52%,rgba(255,255,255,.2) 100%),linear-gradient(158deg,rgba(255,255,255,.24),rgba(255,255,255,.03) 48%,rgba(255,255,255,.10));
-  box-shadow:inset 0 0 0 1.2px rgba(255,255,255,.7),inset 5px 7px 12px -2px rgba(255,255,255,.8),inset -6px -9px 14px -3px var(--dshade),0 11px 15px -8px var(--dshadow),0 2px 3px var(--dshadow2);
-  -webkit-backdrop-filter:brightness(1.12) saturate(1.3);backdrop-filter:brightness(1.12) saturate(1.3);will-change:transform,width,height}
-#drop::before{content:"";position:absolute;top:7%;left:12%;width:46%;height:30%;border-radius:50%;
-  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));transform:rotate(-14deg)}
-#drop::after{content:"";position:absolute;bottom:9%;right:13%;width:32%;height:15%;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,255,255,.6),rgba(255,255,255,0))}
+  background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.10),rgba(255,255,255,.16) 70%,rgba(255,255,255,.20));
+  box-shadow:inset 4px 6px 9px -4px rgba(255,255,255,.55),inset -5px -8px 12px -6px var(--dshade),0 10px 14px -8px var(--dshadow);
+  will-change:transform,width,height}
+#drop::before{content:"";position:absolute;top:9%;left:14%;width:40%;height:24%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0));transform:rotate(-14deg)}
+#drop::after{content:"";position:absolute;bottom:11%;right:15%;width:26%;height:12%;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.45),rgba(255,255,255,0))}
 #bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;right:12px;height:60px;border-radius:22px;display:flex;align-items:center;gap:12px;
   padding:0 16px 0 8px;background:var(--glass);border:1px solid var(--gb);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 #bar .ttl{display:flex;flex-direction:column;flex:1;min-width:0;text-align:right}
@@ -131,13 +131,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <div class="row"><label for="rngSize">حجم الكتابة</label><input id="rngSize" type="range" min="0.5" max="2.2" step="0.05"></div>
       <div class="row"><label for="numPage">الذهاب إلى صفحة</label>
         <input id="numPage" type="number" min="1" max="604" inputmode="numeric" style="width:90px"><button class="btn" id="btnGo">اذهب</button></div>
-      <div class="row"><label for="selLang">لهجة التعرف على الصوت</label>
+      <div class="row"><label for="selEngine">محرك التعرف على الصوت</label>
+        <select id="selEngine"><option value="vosk">داخلي (بلا إنترنت، أسرع)</option><option value="google">Google</option></select></div>
+      <div class="row"><label for="selLang">لهجة Google</label>
         <select id="selLang"><option value="ar-SA">العربية (السعودية)</option><option value="ar-MA">العربية (المغرب)</option><option value="ar-EG">العربية (مصر)</option></select></div>
       <div class="row"><label for="rngLead">تقدّم الدمعة (0 = تقف فالكلمة بالضبط)</label><input id="rngLead" type="range" min="0" max="8" step="1"></div>
       <div class="row"><label for="chkCont">استماع متواصل</label><input id="chkCont" type="checkbox"></div>
       <div class="row"><label for="chkDbg">إظهار ما يسمعه التطبيق</label><input id="chkDbg" type="checkbox"></div>
       <div class="row"><button class="btn" id="btnReopen">إعادة حركة الفتح</button><button class="btn pri" id="btnClose">إغلاق</button></div>
-      <p class="note">التعرف على الصوت كيستعمل محرك Google فهاتفك. باش يخدم بلا إنترنت وبسرعة أكبر، حمّل الحزمة العربية من إعدادات Google ← الصوت ← التعرف على الكلام بلا إنترنت.</p>
+      <p class="note">المحرك الداخلي كيخدم داخل التطبيق بلا إنترنت. أول مرة كيحضّر شوية (بضع ثواني). إلا ما عجبكش، بدّل لـ Google.</p>
     </section>
   </div>
 </div>
@@ -237,9 +239,11 @@ function globalFind(N, idxMap, heard, near) {
 /* ---------- storage / settings ---------- */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true, lead: 0, leadv: 2 };
+var cfg = { scale: 1, theme: 'auto', lang: 'ar-SA', dbg: true, cont: true, lead: 0, leadv: 2, engine: 'vosk', vd: 800 };
 try { var sv = JSON.parse(lsGet('qd_cfg') || '{}'); for (var k in sv) cfg[k] = sv[k]; } catch (e) {}
 if (cfg.leadv !== 2) { cfg.lead = 0; cfg.leadv = 2; }
+if (!cfg.engine) cfg.engine = 'vosk';
+if (!cfg.vd) cfg.vd = 800;
 function saveCfg() { lsSet('qd_cfg', JSON.stringify(cfg)); }
 
 /* ---------- Quran data ---------- */
@@ -300,7 +304,7 @@ function loadQuran() {
 var $ = function (id) { return document.getElementById(id); };
 var flow = $('flow'), scroller = $('scroller'), drop = $('drop'), micBtn = $('mic');
 var idx = 0, next = 0, page = 0, pS = 0, pE = 0, els = [], busy = false;
-var BASE = 34, DUR = 'transform .16s cubic-bezier(.25,1.2,.4,1), width .25s ease, height .25s ease, opacity .4s ease';
+var BASE = 34, DUR = 'transform .12s cubic-bezier(.2,.9,.3,1), width .16s ease, height .16s ease, opacity .3s ease';
 var ctx = document.createElement('canvas').getContext('2d');
 
 function surahName(s) {
@@ -361,7 +365,7 @@ function geometry(i) {
 function place(i, instant, dur) {
   var g = geometry(i); if (!g) return;
   drop.style.transition = instant ? 'none' : (dur || DUR);
-  drop.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px)';
+  drop.style.transform = 'translate3d(' + g.x + 'px,' + g.y + 'px,0)';
   drop.style.width = g.w + 'px'; drop.style.height = g.h + 'px'; drop.style.opacity = 1;
   if (instant) { void drop.offsetWidth; drop.style.transition = DUR; }
   var abs = flow.offsetTop + g.y, rel = abs - scroller.scrollTop, H = scroller.clientHeight;
@@ -391,8 +395,8 @@ function toast(msg, ms) {
 function setMicUI() { micBtn.classList.toggle('on', listening); micBtn.setAttribute('aria-pressed', listening); micBtn.setAttribute('aria-label', listening ? 'إيقاف القراءة' : 'بدء القراءة'); $('dbg').hidden = !(listening && cfg.dbg); }
 
 var IDXM = null;
-var conf = -1, lastConfIdx = -1, lastConfAt = 0, pace = 450, tmr = null, hist = [];
-function resetPace(i) { conf = i - 1; lastConfIdx = -1; lastConfAt = 0; hist = []; clearTimeout(tmr); tmr = null; }
+var conf = -1, lastConfIdx = -1, lastConfAt = 0, pace = 450, tmr = null, hist = [], parked = -1;
+function resetPace(i) { parked = -1; conf = i - 1; lastConfIdx = -1; lastConfAt = 0; hist = []; clearTimeout(tmr); tmr = null; }
 
 // The recogniser delivers words in bursts and a little behind the voice. We show the drop on the last confirmed word,
 // then keep it moving word by word at the reader's own pace (at most LEAD words ahead), and correct it on every result.
@@ -403,7 +407,7 @@ function setConfirmed(last) {
     var h0 = hist[0], h1 = hist[hist.length - 1];
     if (h1[1] - h0[1] >= 2 && h1[0] - h0[0] < 8000) pace = Math.max(150, Math.min(900, (h1[0] - h0[0]) / (h1[1] - h0[1])));
   }
-  lastConfIdx = last; lastConfAt = now; conf = last; next = last + 1;
+  parked = -1; lastConfIdx = last; lastConfAt = now; conf = last; next = last + 1;
   if (last < idx - cfg.lead - 1 || last - idx > 6) { clearTimeout(tmr); tmr = null; moveTo(last); }
   kick();
 }
@@ -411,10 +415,16 @@ function kick() { if (!tmr) tmr = setTimeout(step, 0); }
 function step() {
   tmr = null;
   if (!listening) return;
-  var speaking = performance.now() - lastConfAt < 1500;
+  var now = performance.now(), speaking = now - lastConfAt < 1500;
+  // verse finished and the reader paused: show where the next verse starts (so they know what comes after)
+  if (idx === conf && lastConfIdx >= 0 && W[conf] && W[conf].la && conf + 1 < W.length && parked !== conf + 1) {
+    var since = now - lastConfAt;
+    if (since >= cfg.vd) { parked = conf + 1; moveTo(conf + 1); return; }
+    tmr = setTimeout(step, cfg.vd - since + 10); return;
+  }
   if (idx < conf) { moveTo(idx + 1); tmr = setTimeout(step, Math.min(90, pace * 0.5)); return; }
   if (speaking && idx < conf + cfg.lead && idx + 1 < W.length && lastConfIdx >= 0) { moveTo(idx + 1); tmr = setTimeout(step, pace); return; }
-  if (idx > conf && !speaking) { moveTo(Math.max(conf, 0)); return; }
+  if (idx > conf && !speaking && idx !== parked) { moveTo(Math.max(conf, 0)); return; }
   if (speaking) tmr = setTimeout(step, 120);
 }
 
@@ -437,11 +447,14 @@ function onSpeechErr(code) {
   else if (code === 'network') toast('التعرف على الصوت كيحتاج إنترنت، ولا حمّل الحزمة العربية بلا إنترنت من إعدادات Google.', 5000);
   else if (code === 'language') toast('هاد اللهجة ما مدعومة فهاد الهاتف. بدلها من الإعدادات.');
   else if (code === 'audio-capture') toast('ما لقيتش ميكرو فهاد الهاتف.');
+  else if (code === 'model') toast('المحرك الداخلي ما تحضّرش. بدّل لـ Google من الإعدادات.', 5000);
 }
 if (NATIVE) {
   window.__onSpeech = function (text) { if (listening) onHeard(text); };
   window.__onSpeechStart = function () { sessionBase = next; lastEv = 0; };
   window.__onSpeechError = function (code) { onSpeechErr(code); };
+  window.__onSpeechInfo = function (msg) { toast(msg, 4000); };
+  window.__onSpeechEngine = function (name) { if (cfg.dbg) $('dbg').textContent = 'المحرك: ' + name; };
 }
 
 function startRec() {
@@ -461,7 +474,7 @@ function startRec() {
 function startListen() {
   if (!NATIVE && !SR) { toast('هاد المتصفح ما كيدعمش التعرف على الصوت. افتح الرابط فـ Chrome على أندرويد.', 6000); return; }
   listening = true; sessionBase = next; lastEv = 0; resetPace(next); setMicUI(); if (cfg.dbg) $('dbg').textContent = 'كنسمع…';
-  if (NATIVE) window.Android.startSpeech(cfg.lang); else startRec();
+  if (NATIVE) window.Android.startSpeech(cfg.lang, cfg.engine); else startRec();
 }
 function stopListen() {
   listening = false; clearTimeout(tmr); tmr = null; setMicUI();
@@ -523,13 +536,14 @@ $('btnPrev').addEventListener('click', function () { if (!busy) stepPage(-1); })
 $('btnNext').addEventListener('click', function () { if (!busy) stepPage(1); });
 
 function syncSheet() {
-  $('selTheme').value = cfg.theme; $('rngSize').value = cfg.scale; $('selLang').value = cfg.lang;
+  $('selTheme').value = cfg.theme; $('rngSize').value = cfg.scale; $('selLang').value = cfg.lang; $('selEngine').value = cfg.engine;
   $('rngLead').value = cfg.lead; $('chkCont').checked = !!cfg.cont; $('chkDbg').checked = !!cfg.dbg; $('numPage').value = page;
 }
 $('btnSet').addEventListener('click', function () { syncSheet(); $('sheetBg').hidden = false; });
 $('btnClose').addEventListener('click', function () { $('sheetBg').hidden = true; });
 $('sheetBg').addEventListener('click', function (e) { if (e.target === $('sheetBg')) $('sheetBg').hidden = true; });
 $('selTheme').addEventListener('change', function () { cfg.theme = this.value; saveCfg(); setTheme(); });
+$('selEngine').addEventListener('change', function () { cfg.engine = this.value; saveCfg(); if (listening) { stopListen(); startListen(); } });
 $('selLang').addEventListener('change', function () { cfg.lang = this.value; saveCfg(); resync(); });
 $('chkCont').addEventListener('change', function () { cfg.cont = this.checked; saveCfg(); resync(); });
 $('chkDbg').addEventListener('change', function () { cfg.dbg = this.checked; saveCfg(); setMicUI(); });

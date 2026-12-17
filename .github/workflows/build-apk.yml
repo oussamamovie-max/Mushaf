@@ -21,6 +21,18 @@ jobs:
           gradle-version: '8.9'
       - name: Download the full Quran text and font
         run: python3 tools/make_quran.py
+      - name: Download the on-device Arabic speech model
+        run: |
+          set -e
+          curl -fL --retry 5 --retry-delay 5 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ar-tn-0.1-linto.zip
+          mkdir -p /tmp/m && unzip -q model.zip -d /tmp/m
+          M=$(dirname "$(find /tmp/m -name final.mdl | head -1)")/..
+          test -f "$M/am/final.mdl"
+          mkdir -p app/src/main/assets
+          rm -rf app/src/main/assets/model-ar
+          cp -r "$M" app/src/main/assets/model-ar
+          cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-ar/uuid
+          du -sh app/src/main/assets/model-ar; ls app/src/main/assets/model-ar
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
@@ -32,4 +44,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Mushaf-Damaa.apk
-          gh release create "v0.4-${{ github.run_number }}" Mushaf-Damaa.apk --title "Mushaf Damaa 0.4 (build ${{ github.run_number }})" --notes "Debug APK. Download Mushaf-Damaa.apk on your Android phone and install it."
+          gh release create "v0.5-${{ github.run_number }}" Mushaf-Damaa.apk --title "Mushaf Damaa 0.5 (build ${{ github.run_number }})" --notes "Debug APK. Download Mushaf-Damaa.apk on your Android phone and install it."

@@ -21,7 +21,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
+import org.vosk.LibVosk;
+import org.vosk.LogLevel;
+import org.vosk.Model;
+import org.vosk.Recognizer;
+import org.vosk.android.SpeechService;
+import org.vosk.android.StorageService;
 
+import java.io.IOException;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -35,10 +42,18 @@ public class MainActivity extends Activity {
     private String lang = "ar-SA";
     private static final int REQ_AUDIO = 77;
 
+    // on-device engine (Vosk)
+    private static final String MODEL_DIR = "model-ar";
+    private Model voskModel;
+    private SpeechService voskService;
+    private boolean voskLoading = false;
+    private boolean usingVosk = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        try { LibVosk.setLogLevel(LogLevel.WARNINGS); } catch (Throwable ignored) { }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyBars(false);
 
@@ -122,6 +137,7 @@ public class MainActivity extends Activity {
     private void stopAll() {
         listening = false;
         main.removeCallbacksAndMessages(null);
+        stopVoskService();
         if (recognizer != null) {
             try { recognizer.cancel(); recognizer.destroy(); } catch (Exception ignored) { }
             recognizer = null;
@@ -133,6 +149,75 @@ public class MainActivity extends Activity {
         stopAll();
         js("window.__onSpeechError && window.__onSpeechError(" + JSONObject.quote(code) + ")");
     }
+
+    /* ---------- on-device engine ---------- */
+    private boolean hasVoskModel() {
+        try {
+            String[] l = getAssets().list(MODEL_DIR);
+            return l != null && l.length > 0;
+        } catch (IOException e) { return false; }
+    }
+
+    private void stopVoskService() {
+        if (voskService != null) {
+            try { voskService.stop(); voskService.shutdown(); } catch (Throwable ignored) { }
+            voskService = null;
+        }
+    }
+
+    private void startEngine() {
+        if (usingVosk) startVosk();
+        else { muteBeep(true); beginSession(); }
+    }
+
+    private void startVosk() {
+        if (voskModel != null) { beginVosk(); return; }
+        if (voskLoading) return;
+        voskLoading = true;
+        js("window.__onSpeechInfo && window.__onSpeechInfo('كنحضّر المحرك الداخلي… (أول مرة كياخد شوية)')");
+        StorageService.unpack(this, MODEL_DIR, "model-ar",
+                (Model model) -> {
+                    voskLoading = false;
+                    voskModel = model;
+                    if (listening && usingVosk) beginVosk();
+                },
+                (IOException e) -> {
+                    voskLoading = false;
+                    if (listening) fail("model");
+                });
+    }
+
+    private void beginVosk() {
+        if (!listening || voskModel == null) return;
+        stopVoskService();
+        try {
+            Recognizer rec = new Recognizer(voskModel, 16000.0f);
+            voskService = new SpeechService(rec, 16000.0f);
+            js("window.__onSpeechStart && window.__onSpeechStart()");
+            js("window.__onSpeechEngine && window.__onSpeechEngine('داخلي')");
+            if (!voskService.startListening(voskListener)) fail("audio-capture");
+        } catch (Throwable e) {
+            fail("model");
+        }
+    }
+
+    private void sendVosk(String json, String key, boolean fin) {
+        if (!listening) return;
+        try {
+            String t = new JSONObject(json).optString(key, "").trim();
+            if (t.isEmpty()) return;
+            js("window.__onSpeech && window.__onSpeech(" + JSONObject.quote(t) + "," + fin + ")");
+            if (fin) js("window.__onSpeechStart && window.__onSpeechStart()");
+        } catch (Exception ignored) { }
+    }
+
+    private final org.vosk.android.RecognitionListener voskListener = new org.vosk.android.RecognitionListener() {
+        @Override public void onPartialResult(String hypothesis) { sendVosk(hypothesis, "partial", false); }
+        @Override public void onResult(String hypothesis) { sendVosk(hypothesis, "text", true); }
+        @Override public void onFinalResult(String hypothesis) { sendVosk(hypothesis, "text", true); }
+        @Override public void onError(Exception e) { if (listening) fail("audio-capture"); }
+        @Override public void onTimeout() { if (listening) beginVosk(); }
+    };
 
     private final RecognitionListener listener = new RecognitionListener() {
         @Override public void onReadyForSpeech(Bundle params) { }
@@ -172,23 +257,23 @@ public class MainActivity extends Activity {
     };
 
     private class Bridge {
-        @JavascriptInterface public void startSpeech(final String l) {
+        @JavascriptInterface public void startSpeech(final String l, final String engine) {
             main.post(new Runnable() {
                 @Override public void run() {
                     lang = (l == null || l.isEmpty()) ? "ar-SA" : l;
+                    usingVosk = "vosk".equals(engine) && hasVoskModel();
                     listening = true;
                     if (!hasAudioPermission()) {
                         requestPermissions(new String[]{ Manifest.permission.RECORD_AUDIO }, REQ_AUDIO);
                         return;
                     }
-                    muteBeep(true);
-                    beginSession();
+                    startEngine();
                 }
             });
         }
         @JavascriptInterface public void restartSpeech() {
             main.post(new Runnable() {
-                @Override public void run() { if (listening) beginSession(); }
+                @Override public void run() { if (listening) { if (usingVosk) beginVosk(); else beginSession(); } }
             });
         }
         @JavascriptInterface public void stopSpeech() {
@@ -207,7 +292,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != REQ_AUDIO) return;
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            if (listening) { muteBeep(true); beginSession(); }
+            if (listening) startEngine();
         } else {
             fail("not-allowed");
         }
